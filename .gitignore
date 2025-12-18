@@ -1,0 +1,118 @@
+# ===================== 1. Python核心编译产物 =====================
+# Python字节码文件（Python 2/3）
+*.py[cod]
+*$py.class
+# 编译缓存目录（Python 3）
+__pycache__/
+# 单个文件的编译缓存（比如 .Python 文件）
+.Python
+
+# ===================== 2. 虚拟环境 =====================
+# 常见虚拟环境目录（按需保留）
+venv/
+env/
+ENV/
+.env/
+.venv/
+env.bak/
+venv.bak/
+
+# ===================== 3. 依赖与打包产物 =====================
+# 打包生成的目录（setup.py/setuptools）
+dist/
+build/
+# Egg包相关
+*.egg-info/
+*.egg
+# Wheel包
+*.whl
+# 源码分发包
+*.tar.gz
+# Poetry依赖锁文件（若团队统一版本可提交，否则忽略）
+# poetry.lock
+# Pipenv锁文件（同理）
+# Pipfile.lock
+# 自动生成的依赖清单（若手动维护则保留）
+# requirements.txt
+
+# ===================== 4. 测试/覆盖率相关 =====================
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+test-results/
+.coveralls.yml
+
+# ===================== 5. IDE/编辑器配置 =====================
+# PyCharm
+.idea/
+*.iml
+*.iws
+*.ipr
+# VS Code
+.vscode/
+*.code-workspace
+# Vim
+*.swp
+*.swo
+*~
+# Emacs
+\#*#
+*.elc
+# Eclipse
+.project
+.pydevproject
+.settings/
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# ===================== 6. 环境变量/敏感配置 =====================
+.env
+.env.local
+.env.*.local
+config/local.py
+secrets.py
+# 密钥文件
+*.pem
+*.key
+
+# ===================== 7. 日志/临时文件 =====================
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.temp
+# Mac系统文件
+.DS_Store
+# Windows系统文件
+Thumbs.db
+desktop.ini
+
+# ===================== 8. 数据库文件 =====================
+*.db
+*.sqlite3
+*.db-journal
+data/local/  # 本地数据目录
+
+# ===================== 9. 静态分析工具缓存 =====================
+# mypy类型检查
+.mypy_cache/
+# flake8/pylint
+.flake8
+.pylintrc
+.pylint.d/
+# black格式化工具缓存
+.black/
+
+# ===================== 10. 其他（按需添加） =====================
+# Jupyter Notebook
+.ipynb_checkpoints/
+*.ipynb
+# Docker临时文件
+.dockerignore
+# 打包工具（如pyinstaller）
+*.spec
+build/
+dist/
