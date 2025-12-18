@@ -9,9 +9,9 @@ from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton, QVBoxLayou
     QGridLayout, QLabel, QComboBox, QGroupBox, QFileDialog, QMessageBox, QTableWidget, QSizePolicy, QSplitter, \
     QHeaderView, QTableWidgetItem, QStyle, QDialog
 
-from the_End.algorithms.algorithm_final_new_discharge import read_data, flood_routing, GlobalVar
-from hydro_template import HydroTemplateManager
-from the_End.guis.file_handler import FileHandler
+from algorithms.algorithm_final_new_discharge import read_data, flood_routing, GlobalVar
+from tools.hydro_template import HydroTemplateManager
+from tools.file_handler import FileHandler
 
 
 class FloodGUI(QMainWindow):
@@ -562,74 +562,75 @@ class FloodGUI(QMainWindow):
         if not self.gv.input_files_paths:
             QMessageBox.warning(self, "警告", "请先选择数据文件！")
             return
-        # try:
-        self.gv.Z_L = self.get_validated_float(self.edit_Z_L, self.gv.Z_L)
-        self.gv.Z_H = self.get_validated_float(self.edit_Z_H, self.gv.Z_H)
-        self.gv.fd_dis = self.get_validated_float(self.edit_fd_dis, self.gv.fd_dis)
-        if self.gv.Z_L >= self.gv.Z_H:
-            QMessageBox.warning(self, "参数错误", "汛限水位必须小于防洪水位！")
-            return
-        required_arrays = [
-            ("时间序列 T1", self.gv.T1),
-            ("入库流量 Q1", self.gv.Q1),
-            ("水位库容 Z", self.gv.storage_Z),
-            ("水位库容 V", self.gv.storage_V),
-            ("下泄数据 Z", self.gv.discharge_Z),
-            ("下泄流量 Q", self.gv.discharge_Q)
-        ]
-        for name, arr in required_arrays:
-            if len(arr) == 0:
-                raise ValueError(f"计算失败：{name} 为空（未读取到数据）")
-        if len(self.gv.T1) != len(self.gv.Q1):
-            raise ValueError(f"时间序列与入库流量长度不匹配（{len(self.gv.T1)} vs {len(self.gv.Q1)}）")
-        self.statusBar().showMessage("计算中，请稍候...")
-        self.btn_calc.setEnabled(False)  # 计算过程中禁用计算按钮
-        calc_result = flood_routing(self.gv)
-        self.statusBar().showMessage("计算完成！")
-        self.btn_calc.setEnabled(True)  # 计算完成后启用计算按钮
-        self.save_table_action.setEnabled(True)
-        self.save_chart_action.setEnabled(True)
+        try:
+            self.gv.Z_L = self.get_validated_float(self.edit_Z_L, self.gv.Z_L)
+            self.gv.Z_H = self.get_validated_float(self.edit_Z_H, self.gv.Z_H)
+            self.gv.fd_dis = self.get_validated_float(self.edit_fd_dis, self.gv.fd_dis)
+            if self.gv.Z_L >= self.gv.Z_H:
+                QMessageBox.warning(self, "参数错误", "汛限水位必须小于防洪水位！")
+                return
+            required_arrays = [
+                ("时间序列 T1", self.gv.T1),
+                ("入库流量 Q1", self.gv.Q1),
+                ("水位库容 Z", self.gv.storage_Z),
+                ("水位库容 V", self.gv.storage_V),
+                ("下泄数据 Z", self.gv.discharge_Z),
+                ("下泄流量 Q", self.gv.discharge_Q)
+            ]
+            for name, arr in required_arrays:
+                if len(arr) == 0:
+                    raise ValueError(f"计算失败：{name} 为空（未读取到数据）")
+            if len(self.gv.T1) != len(self.gv.Q1):
+                raise ValueError(f"时间序列与入库流量长度不匹配（{len(self.gv.T1)} vs {len(self.gv.Q1)}）")
+            self.statusBar().showMessage("计算中，请稍候...")
+            self.btn_calc.setEnabled(False)  # 计算过程中禁用计算按钮
+            calc_result = flood_routing(self.gv)
+            self.statusBar().showMessage("计算完成！")
+            self.btn_calc.setEnabled(True)  # 计算完成后启用计算按钮
+            self.save_table_action.setEnabled(True)
+            self.save_chart_action.setEnabled(True)
 
-        max_Z = max(result.Z for result in calc_result)
-        self.label_max_Z_H.setText(f"最高洪水位：{max_Z:.2f} m")
-        max_Q_out = max(result.Q_out_curr for result in calc_result)
-        self.label_max_Q_out.setText(f"最大出库流量：{max_Q_out:.2f} m³/s")
-        max_V = max(result.V for result in calc_result)
-        self.label_max_V.setText(f"最大库容：{max_V:.2f} 万m³")
-        detention_V = max_V - self.gv.Z_to_V(self.gv.Z_L)
-        self.label_detention_V.setText(f"滞洪库容：{detention_V:.2f} 万m³")
+            max_Z = max(result.Z for result in calc_result)
+            self.label_max_Z_H.setText(f"最高洪水位：{max_Z:.2f} m")
+            max_Q_out = max(result.Q_out_curr for result in calc_result)
+            self.label_max_Q_out.setText(f"最大出库流量：{max_Q_out:.2f} m³/s")
+            max_V = max(result.V for result in calc_result)
+            self.label_max_V.setText(f"最大库容：{max_V:.2f} 万m³")
+            detention_V = max_V - self.gv.Z_to_V(self.gv.Z_L)
+            self.label_detention_V.setText(f"滞洪库容：{detention_V:.2f} 万m³")
 
-        # 提取每个对象的属性
-        output_result = zip(
-            (round(float(r.time), 2) for r in calc_result),
-            (round(float(r.Q_in_curr), 2) for r in calc_result),
-            (round(float(r.Q_out_curr), 2) for r in calc_result),
-            (round(float(r.Z), 2) for r in calc_result),
-            (round(float(r.V), 2) for r in calc_result)
-        )
-        self.df_output_result = pd.DataFrame(
-            output_result,
-            columns=['时间(h)', '入库流量(m³/s)', '出库流量(m³/s)', '水位(m)', '库容(万m³)']
-        ).round(2)
-        # print(f'df_output_result:\n{self.df_output_result}')
-        print("ready to update table and chart")
-        self.update_table(self.df_output_result)  # 更新表格
-        self.update_chart(self.df_output_result)  # 更新图表
+            # 提取每个对象的属性
+            output_result = zip(
+                (round(float(r.time), 2) for r in calc_result),
+                (round(float(r.Q_in_curr), 2) for r in calc_result),
+                (round(float(r.Q_out_curr), 2) for r in calc_result),
+                (round(float(r.Z), 2) for r in calc_result),
+                (round(float(r.V), 2) for r in calc_result)
+            )
+            self.df_output_result = pd.DataFrame(
+                output_result,
+                columns=['时间(h)', '入库流量(m³/s)', '出库流量(m³/s)', '水位(m)', '库容(万m³)']
+            ).round(2)
+            # print(f'df_output_result:\n{self.df_output_result}')
+            print("ready to update table and chart")
+            self.update_table(self.df_output_result)  # 更新表格
+            self.update_chart(self.df_output_result)  # 更新图表
 
-        self.btn_calc.setEnabled(True)
+            self.btn_calc.setEnabled(True)
 
-        # except Exception as e:
-        #         QMessageBox.critical(self, "错误", f"计算失败：{str(e)}")
-        #         return
-        # finally:
-        #     self.btn_calc.setEnabled(True) # 无论怎么样，计算完成后都启用计算按钮
+        except Exception as e:
+                QMessageBox.critical(self, "错误", f"计算失败：{str(e)}")
+                return
+        finally:
+            self.btn_calc.setEnabled(True) # 无论怎么样，计算完成后都启用计算按钮
 
     def update_table(self, df):
         self.table_widget.setRowCount(len(df))
         print(f"update table with {len(df)} rows")
         for row_idx, row in df.iterrows():
             for col_idx, value in enumerate(row):
-                item = QTableWidgetItem(str(value))
+                # 在表格显示时格式化保留两位小数
+                item = QTableWidgetItem("{:.2f}".format(value))
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.table_widget.setItem(row_idx, col_idx, item)
 
@@ -732,7 +733,7 @@ class FloodGUI(QMainWindow):
             self.curve_change_action.setEnabled(False)
 
     def curve_change_setting(self):
-        from the_End.guis.excel_preview_handler import ExcelPreview
+        from tools.excel_preview_handler import ExcelPreview
         # 传递parent=self，使对话框与主窗口关联
         excel_preview = ExcelPreview(parent=self)
         # 以模态方式显示（阻塞主窗口，直到对话框关闭）
@@ -790,9 +791,9 @@ if __name__ == '__main__':
     app.setStyle('Fusion')
     app.setPalette(app.style().standardPalette())
     if hasattr(sys, '_MEIPASS'):
-        app.setWindowIcon(QIcon(os.path.join(sys._MEIPASS, 'images/flood.ico')))
+        app.setWindowIcon(QIcon(os.path.join(sys._MEIPASS, 'assets/images/flood.ico')))
     else:
-        app.setWindowIcon(QIcon('images/flood.ico'))
+        app.setWindowIcon(QIcon('../assets/images/flood.ico'))
 
     gui = FloodGUI()
     gui.show()

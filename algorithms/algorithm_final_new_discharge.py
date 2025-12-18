@@ -4,7 +4,7 @@ import pandas as pd
 import logging
 from scipy.interpolate import interp1d
 
-from the_End.guis.file_handler import FileHandler
+from tools.file_handler import FileHandler
 
 # 配置日志
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
