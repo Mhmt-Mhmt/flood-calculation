@@ -43,11 +43,11 @@ class GlobalVar:
         self.B = weir_width
         hole_num = 1  # 孔数
         self.AKS = hole_num
-        flood_control_high_water_level = 11111  # 防洪高水位
+        flood_control_high_water_level = 1065  # 防洪高水位
         self.Z_H = flood_control_high_water_level
-        flood_limit_water_level = 1306.5  # 汛限水位
+        flood_limit_water_level = 1063.42  # 汛限水位
         self.Z_L = flood_limit_water_level
-        flood_discharge = 10000  # 限泄流量（m³/s）
+        flood_discharge = 600  # 限泄流量（m³/s）
         self.fd_dis = flood_discharge
         precision_level = 0.01  # 精度
         self.PR = precision_level
@@ -321,8 +321,12 @@ def determine_scenario(gv, curr_time, prev_result):
 
 
     elif Q_in_curr > min(gv.fd_dis,gv.Q_at_Z_L) or prev_result.Z >gv.Z_L :  # 水位在防洪高水位和低水位之间
-        Q_out_curr =min(gv.fd_dis, Q_out_capacity)
-        return Q_out_curr,2
+        if gv.Z_L <= prev_result.Z <= gv.Z_H:
+            Q_out_curr =min(gv.fd_dis, Q_out_capacity)
+            return Q_out_curr,2
+        elif prev_result.Z >= gv.Z_H:
+            Q_out_curr = Q_out_capacity
+            return Q_out_curr,2
     elif prev_result.Z <= gv.Z_L and gv.is_inflow_peak:  # 退水
         Q_out_curr = Q_in_curr
         return Q_out_curr, 3
@@ -351,24 +355,27 @@ def process_scenario2(gv,Q_out_capacity, prev_result, curr_time, Q_in_avg):
     Q_in_avg = (Q_in_curr + Q_in_prev) / 2  # 时段平均入库
     Q_low_in = Q_in_curr  # 使得库容为正的下泄流量下限（初始为入库流量）
     converge = False
-    if gv.target_t == prev_result.time and gv.use_new_curve:
-        gv.is_need_same_time = True
-        curr_time = gv.target_t
-        Q_in_curr = gv.T_to_Q(curr_time)
-        Q_in_prev = gv.T_to_Q(prev_result.time)
-        Q_in_avg = (Q_in_curr + Q_in_prev) / 2  # 时段平均入库
-        Q_out_curr = Q_in_curr
-        Q_out_avg = (Q_out_curr + prev_Q_out) / 2
-        Z_curr = gv.Z_H
-        V_curr = gv.Z_to_V(Z_curr)
-        V_change = V_curr - prev_result.V
-        print(
-            f'at 场景22 before iteration: 时间{curr_time}h,Q_in_curr = {Q_in_curr},Q_in_avg={Q_in_avg},前一时刻瞬时下泄流量={prev_result.Q_out_curr} ,当前水位对应泄流能力={Q_out_capacity},gv.target_t={gv.target_t},prev_result.time={prev_result.time},use_new_curve={gv.use_new_curve}')
-        scenario_mark = get_scenario_mark(2,
-                                          f"水位{Z_curr:.3f}等于高水位{gv.Z_H}m，为了插值按限泄值{gv.fd_dis:.3f}m³/s下泄一次")
-        result = FloodResult(curr_time, Q_in_curr, Q_in_avg, Q_out_curr, Q_out_avg, V_curr, Z_curr, V_change,
-                             scenario_mark)
-        return result, curr_time
+    # if gv.target_t == prev_result.time and gv.use_new_curve:
+    #     gv.is_need_same_time = True
+    #     curr_time = gv.target_t
+    #     Q_in_curr = gv.T_to_Q(curr_time)
+    #     Q_in_prev = gv.T_to_Q(prev_result.time)
+    #     Q_in_avg = (Q_in_curr + Q_in_prev) / 2  # 时段平均入库
+    #     Q_out_curr = Q_in_curr
+    #     Q_out_avg = (Q_out_curr + prev_Q_out) / 2
+    #     Z_curr = gv.Z_H
+    #     Q_out_calc = gv.Z_to_Q(Z_curr)
+    #     if Q_out_curr > Q_out_calc:
+    #         Q_out_curr = Q_out_calc
+    #     V_curr = gv.Z_to_V(Z_curr)
+    #     V_change = V_curr - prev_result.V
+    #     print(
+    #         f'at 场景22 before iteration: 时间{curr_time}h,Q_in_curr = {Q_in_curr},Q_in_avg={Q_in_avg},前一时刻瞬时下泄流量={prev_result.Q_out_curr} ,当前水位对应泄流能力={Q_out_capacity},gv.target_t={gv.target_t},prev_result.time={prev_result.time},use_new_curve={gv.use_new_curve}')
+    #     scenario_mark = get_scenario_mark(2,
+    #                                       f"水位{Z_curr:.3f}等于高水位{gv.Z_H}m，为了插值按限泄值{gv.fd_dis:.3f}m³/s下泄一次")
+    #     result = FloodResult(curr_time, Q_in_curr, Q_in_avg, Q_out_curr, Q_out_avg, V_curr, Z_curr, V_change,
+    #                          scenario_mark)
+    #     return result, curr_time
     if gv.is_inflow_peak and prev_result.Z >= gv.Z_H and gv.use_new_curve:
         if gv.is_second:
             gv.is_second = False
@@ -429,15 +436,24 @@ def process_scenario2(gv,Q_out_capacity, prev_result, curr_time, Q_in_avg):
                             Z_calc = gv.Z_H
                             V_calc = gv.Z_to_V(Z_calc)
                             V_change = V_calc - prev_result.V
-                            scenario_mark = get_scenario_mark(2,
+                            scenario_mark1 = get_scenario_mark(2,
                                                               f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，为了插值按限泄值{gv.fd_dis:.3f}m³/s下泄一次")
-                            result = FloodResult(gv.target_t, interp_Q_in, Q_in_avg, Q_out_curr, Q_out_avg, V_calc,
-                                                 Z_calc, V_change, scenario_mark)
+                            result1 = FloodResult(gv.target_t, interp_Q_in, Q_in_avg, Q_out_curr, Q_out_avg, V_calc,
+                                                 Z_calc, V_change, scenario_mark1)
+                            Q_out_Z_H = gv.Z_to_Q(gv.Z_H)
+                            print(f'before if Q_out_Z_H={Q_out_Z_H:.3f},Q_in_curr={Q_in_curr:.3f}')
+                            if Q_out_Z_H >interp_Q_in:
+                                Q_out_Z_H = interp_Q_in
+                            print(f'after if Q_out_Z_H={Q_out_Z_H:.3f},Q_in_curr={Q_in_curr:.3f}')
+                            scenario_mark2 = get_scenario_mark(2,
+                                                              f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，在插入点{gv.target_t},按防洪高水位的泄流能力{Q_out_Z_H:.3f}m³/s下泄一次")
+                            result2 = FloodResult(gv.target_t, interp_Q_in, Q_in_avg, Q_out_Z_H, Q_out_avg, V_calc,
+                                                 Z_calc, V_change, scenario_mark2)
 
-                            return result, gv.target_t
+                            return [result1,result2], gv.target_t
                         V_change = V_calc - prev_result.V
                         scenario_mark = get_scenario_mark(2,
-                                                          f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以下，按限泄值{gv.fd_dis:.3f}m³/s下泄")
+                                                          f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以下，迭代{i}次后，确定下泄流量仍大于限泄流量，按限泄值{gv.fd_dis:.3f}m³/s下泄")
                         result = FloodResult(curr_time, Q_in_curr, Q_in_avg, Q_out_curr, Q_out_avg, V_calc, Z_calc,
                                              V_change, scenario_mark)
                         return result, curr_time
@@ -445,35 +461,63 @@ def process_scenario2(gv,Q_out_capacity, prev_result, curr_time, Q_in_avg):
                         print(f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以下，但库容为负，无法计算")
                         return notConverge(gv, prev_result, curr_time)
 
-
                 elif Z_calc > gv.Z_H and gv.is_first:  # 在高水位以下和高水位以上的那一时间之间插入一个刚好等于高水位的时刻
-                    print(f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，为了插值按限泄值{gv.fd_dis:.3f}m³/s下泄一次")
-                    gv.is_first = False
-                    Q_out_curr = gv.fd_dis
-                    Q_out_avg = (Q_out_curr + prev_Q_out) / 2
-                    V_calc = compute_storage(gv, prev_result, curr_time, Q_in_avg, Q_out_avg)
-                    Z_calc = gv.V_to_Z(V_calc)
-                    V_change = V_calc - prev_result.V
-                    scenario_mark = get_scenario_mark(2,
-                                                      f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，为了插值按限泄值{gv.fd_dis:.3f}m³/s下泄一次")
-                    temp_result = FloodResult(curr_time, Q_in_curr, Q_in_avg, Q_out_curr, Q_out_avg, V_calc, Z_calc,
-                                              V_change, scenario_mark)
-                    temp_delta_t = temp_result.time - prev_result.time
-                    temp_delta_Z = temp_result.Z - prev_result.Z
-                    target_Z = gv.Z_H
-                    gv.target_t = prev_result.time + (target_Z - prev_result.Z) * temp_delta_t / temp_delta_Z
-                    interp_Q_in = gv.T_to_Q(gv.target_t)
-                    print(f"插值时段入库流量{interp_Q_in:.3f}m³/s,时间{gv.target_t}，水位{target_Z:.3f}")
-                    Q_in_avg = (Q_in_prev + interp_Q_in) / 2
-                    Z_calc = gv.Z_H
-                    V_calc = gv.Z_to_V(Z_calc)
-                    V_change = V_calc - prev_result.V
-                    scenario_mark = get_scenario_mark(2,
-                                                      f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，为了插值按限泄值{gv.fd_dis:.3f}m³/s下泄一次")
-                    result = FloodResult(gv.target_t, interp_Q_in, Q_in_avg, Q_out_curr, Q_out_avg, V_calc, Z_calc,
-                                         V_change, scenario_mark)
 
-                    return result, gv.target_t
+                    print(f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，为了插值按限泄值{gv.fd_dis:.3f}m³/s下泄一次")
+
+                    gv.is_first = False
+
+                    Q_out_curr = gv.fd_dis
+
+                    Q_out_avg = (Q_out_curr + prev_Q_out) / 2
+
+                    V_calc = compute_storage(gv, prev_result, curr_time, Q_in_avg, Q_out_avg)
+
+                    Z_calc = gv.V_to_Z(V_calc)
+
+                    V_change = V_calc - prev_result.V
+
+                    scenario_mark = get_scenario_mark(2,
+
+                                                      f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，为了插值按限泄值{gv.fd_dis:.3f}m³/s下泄一次")
+
+                    temp_result = FloodResult(curr_time, Q_in_curr, Q_in_avg, Q_out_curr, Q_out_avg, V_calc,
+
+                                              Z_calc, V_change, scenario_mark)
+
+                    temp_delta_t = temp_result.time - prev_result.time
+
+                    temp_delta_Z = temp_result.Z - prev_result.Z
+
+                    target_Z = gv.Z_H
+
+                    gv.target_t = prev_result.time + (target_Z - prev_result.Z) * temp_delta_t / temp_delta_Z
+
+                    interp_Q_in = gv.T_to_Q(gv.target_t)
+
+                    print(f"插值时段入库流量{interp_Q_in:.3f}m³/s,时间{gv.target_t}，水位{target_Z:.3f}")
+
+                    Q_in_avg = (Q_in_prev + interp_Q_in) / 2
+
+                    Z_calc = gv.Z_H
+
+                    V_calc = gv.Z_to_V(Z_calc)
+
+                    V_change = V_calc - prev_result.V
+
+                    scenario_mark1 = get_scenario_mark(2,f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，为了插值按限泄值{gv.fd_dis:.3f}m³/s下泄一次")
+                    result1 = FloodResult(gv.target_t, interp_Q_in, Q_in_avg, Q_out_curr, Q_out_avg, V_calc,Z_calc, V_change, scenario_mark1)
+                    Q_out_Z_H = gv.Z_to_Q(gv.Z_H)
+                    print(f'before if Q_out_Z_H={Q_out_Z_H:.3f},Q_in_curr={Q_in_curr:.3f}')
+                    if Q_out_Z_H > interp_Q_in:
+                        Q_out_Z_H = interp_Q_in
+                    print(f'after if Q_out_Z_H={Q_out_Z_H:.3f},Q_in_curr={Q_in_curr:.3f}')
+                    scenario_mark2 = get_scenario_mark(2,
+                                                       f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，在插入点{gv.target_t},按防洪高水位的泄流能力{Q_out_Z_H:.3f}m³/s下泄一次")
+                    result2 = FloodResult(gv.target_t, interp_Q_in, Q_in_avg, Q_out_Z_H, Q_out_avg, V_calc,
+                                          Z_calc, V_change, scenario_mark2)
+
+                    return [result1, result2], gv.target_t
             elif Q_err <= gv.PR:  # 收敛，Q_err满足精度要求
                 print(f'i = {i},V_calc > 0:-+-+-+-+-+-> 收敛，Q_err={Q_err}满足精度要求')
                 converge = True
@@ -494,7 +538,7 @@ def process_scenario2(gv,Q_out_capacity, prev_result, curr_time, Q_in_avg):
                     Z_calc = gv.V_to_Z(V_calc)
                     V_change = V_calc - prev_result.V
                     scenario_mark = get_scenario_mark(2,
-                                                      f"水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，但还没来到洪峰,即{gv.is_inflow_peak}，所以强行出库等于入库，出库={Q_out_calc:.3f}")
+                                                      f"迭代计算{i}次，水位{Z_calc:.3f}在高水位{gv.Z_H}m以上，但还没来到洪峰,即{gv.is_inflow_peak}，所以强行出库等于入库，出库={Q_out_calc:.3f}")
                     result = FloodResult(curr_time, Q_in_curr, Q_in_avg, Q_out_calc, Q_out_avg, V_calc, Z_calc,
                                          V_change, scenario_mark)
                     return result, curr_time
@@ -703,6 +747,7 @@ def flood_routing(gv):
         elif flag == 2:
 
             current_result, refined_time = process_scenario2(gv,Q_out_capacity=Q_out_guess, prev_result=prev_result,curr_time=curr_time, Q_in_avg=Q_in_avg)
+
             if not gv.is_used_new_curve and gv.target_t is None:
                 gv.target_t = None
         elif flag == 3:
@@ -723,9 +768,17 @@ def flood_routing(gv):
             output_file_path = f"../tests/output_files/未完全算完/调洪计算结果-{datetime.now().strftime('%m%d%H%M%S')}-{gv.fd_dis:.1f}-{gv.Z_H:.1f}.xlsx"
             save_results(df, stats, output_file_path)
             break
+        if isinstance(current_result,FloodResult):
+            results.append(current_result)
+        elif isinstance(current_result, list):
+            print(f'场景2返回了{len(current_result)}个结果，把它展开并加入结果列表中')
+            for r in current_result:
+                results.append(r)
+                print(f'r in scenario2 when return more results: r={r}')
+            current_result = current_result[-1]
+
         print(f'-------------i={i},curr_time={curr_time},flag={flag},determine 函数返回的Q_out={Q_out_guess},current_result={current_result}')
         gv.Z_rate = (current_result.Z - prev_result.Z) if current_result is not None else 0  # 大于零表示水位在上升，小于零表示水位在下降，等于零表示水位维持不变
-        results.append(current_result)
         # 处理细化时间点
         # 定义一个精度阈值（如1e-6小时，约0.0036秒，足够满足水文计算需求）
         TIME_EPS = 1e-6
@@ -737,10 +790,10 @@ def flood_routing(gv):
             if not has_similar:
                 print(f"插入细化时间点: {refined_time:.4f}h 到时间序列中")
                 time_series_list.insert(i, refined_time)
-            if has_similar and gv.target_t is not None:
-                print(f'把已经存在的target_t={gv.target_t}h插入到{time_series_list}中，仅此一次')
-                time_series_list.insert(i, gv.target_t)
-                gv.target_t = None
+            # if has_similar and gv.target_t is not None:
+            #     print(f'把已经存在的target_t={gv.target_t}h插入到{time_series_list}中，仅此一次')
+            #     time_series_list.insert(i, gv.target_t)
+            #     gv.target_t = None
 
 
         i += 1
@@ -861,6 +914,7 @@ def create_output_dataframe(results, gv):
     df = pd.DataFrame(data)
     pd.set_option('display.max_columns', None)
     print(f'✅ DataFrame创建完成\n{df}')
+
 
     # 计算关键统计值
     max_Z_index = df['水位(m)'].idxmax()

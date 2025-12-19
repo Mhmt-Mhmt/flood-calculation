@@ -116,3 +116,4 @@ data/local/  # 本地数据目录
 *.spec
 build/
 dist/
+tests/
